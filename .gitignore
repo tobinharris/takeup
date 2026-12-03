@@ -1,0 +1,21 @@
+# Rust
+core/target/
+**/*.rs.bk
+
+# Journals produced by the CLI
+tascam_journal.json
+tascam_undo_*.sh
+
+# Flutter (added later)
+app/build/
+app/.dart_tool/
+
+# fvm: share the pinned version (fvm_config.json) but not the local SDK symlink
+app/.fvm/flutter_sdk
+app/.fvm/versions/
+
+# Operational data from card runs (user audio / backups), not source
+rename_backups/
+
+# macOS
+.DS_Store

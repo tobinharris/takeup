@@ -6,6 +6,10 @@
 <title>Takeup: faster song management for TASCAM Model recorders</title>
 <meta name="description" content="A fast desktop workflow for renaming, previewing and mixing songs on TASCAM Model-series recorders, quicker than working on the device. Free and open source." />
 
+<!-- Icons -->
+<link rel="icon" type="image/png" href="assets/favicon.png" />
+<link rel="apple-touch-icon" href="assets/tapeup-app-icon.png" />
+
 <!-- Open Graph / social preview. TODO: add docs/assets/og-image.png (1200×630) and set the absolute URL once the domain is live. -->
 <meta property="og:title" content="Takeup" />
 <meta property="og:description" content="Faster song management and mixing for TASCAM Model recorders. Free and open source." />
@@ -33,6 +37,10 @@
     --paper: #efe9dd;
     --rec: #ec4a4a;
     --rec-dim: #b23636;
+    --accent: #e8841f;      /* TASCAM sub-fader orange — primary CTA + highlights */
+    --accent-dim: #b8661a;
+    --accent-hi: #f59a30;
+    --paper: #efe9dd;       /* tape-label cream — the wordmark colour */
     --amber: #e8b14c;
     --cyan: #4cc9d6;
     --radius: 14px;
@@ -89,7 +97,7 @@
     transition: transform .06s ease, border-color .15s ease, filter .15s ease;
   }
   .btn:hover { border-color: #49505f; transform: translateY(-1px); }
-  .btn.primary { background: linear-gradient(180deg, #f05656, var(--rec-dim)); border-color: #c34141; color: #fff; }
+  .btn.primary { background: linear-gradient(180deg, var(--accent-hi), var(--accent-dim)); border-color: #a85f18; color: #1c1205; }
   .btn.primary:hover { filter: brightness(1.06); }
   .btn.small { padding: 8px 13px; font-size: 13px; }
 
@@ -118,13 +126,13 @@
   /* strewn props (line art). Subtle, decorative, hidden on small screens. */
   .prop { position: absolute; z-index: 0; opacity: .5; pointer-events: none; color: var(--ink-faint); }
   .prop.amber { color: var(--amber); opacity: .34; }
-  .prop.red { color: var(--rec); opacity: .32; }
+  .prop.red { color: var(--accent); opacity: .32; }
 
   /* ---------- hero ---------- */
   .hero { padding: 86px 0 70px; border-top: none; }
   .hero .wrap { display: grid; grid-template-columns: 1.02fr .98fr; gap: 50px; align-items: center; }
   .hero h1 { font-size: clamp(40px, 5.6vw, 62px); line-height: 1.0; margin: 8px 0 0; }
-  .hero h1 em { font-style: normal; color: var(--rec); }
+  .hero h1 em { font-style: normal; color: var(--accent); }
   .hero .sub { color: var(--ink-dim); font-size: 19px; margin: 22px 0 0; max-width: 46ch; }
   .promise {
     margin-top: 24px; padding: 14px 16px; border-radius: 12px;
@@ -158,8 +166,8 @@
   .lite-yt img { width: 100%; height: 100%; object-fit: cover; object-position: center 28%; display: block; transition: transform .4s ease, filter .3s ease; }
   .lite-yt::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 46%, rgba(0,0,0,.12), rgba(0,0,0,.44)); }
   .lite-yt:hover img { transform: scale(1.03); filter: brightness(1.05); }
-  .yt-play { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); z-index: 1; width: 78px; height: 54px; border-radius: 14px; background: var(--rec); display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 28px rgba(0,0,0,.55); transition: transform .12s ease, background .2s ease; }
-  .lite-yt:hover .yt-play, .lite-yt:focus-visible .yt-play { transform: translate(-50%,-50%) scale(1.08); background: #ff3b3b; }
+  .yt-play { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); z-index: 1; width: 78px; height: 54px; border-radius: 14px; background: var(--accent); display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 28px rgba(0,0,0,.55); transition: transform .12s ease, background .2s ease; }
+  .lite-yt:hover .yt-play, .lite-yt:focus-visible .yt-play { transform: translate(-50%,-50%) scale(1.08); background: var(--accent-hi); }
   .yt-play svg { width: 27px; height: 27px; fill: #fff; margin-left: 3px; }
 
   /* ---------- track ---------- */
@@ -229,7 +237,7 @@
 
 <header class="nav">
   <div class="wrap">
-    <a class="brand" href="#top"><img src="assets/takeup-dark-mode.png" alt="takeup" /></a>
+    <a class="brand" href="#top"><img src="assets/takeup-wordmark-paper.png" alt="takeup" /></a>
     <nav>
       <a href="#features">Features</a>
       <a href="#devices">Devices</a>

@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Takeup — storyboard concept</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --carbon:#0d0e11; --desk:#14151a; --panel:#16181f; --panel-2:#1c1f27;
+    --line:#272b35; --line-2:#333845; --ink:#eceef2; --ink-dim:#a3aab6; --ink-faint:#6a7280;
+    --paper:#efe9dd; --rec:#ec4a4a; --amber:#e8b14c; --cyan:#4cc9d6;
+    --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+    --sans:"Inter",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+    --slab:"Zilla Slab",Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;color:var(--ink);font-family:var(--sans);line-height:1.5;-webkit-font-smoothing:antialiased;
+    background:radial-gradient(1100px 560px at 50% -10%,#22242d,rgba(34,36,45,0) 58%),linear-gradient(180deg,#16171d,#0d0e12);
+    min-height:100vh;}
+  .wrap{max-width:980px;margin:0 auto;padding:56px 24px 90px}
+  h1,h2,h3{font-family:var(--slab);letter-spacing:-.01em}
+  .lede{color:var(--ink-dim);max-width:60ch}
+  .lede .tag{font-family:var(--mono);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint)}
+
+  /* ---- storyboard ---- */
+  .story{margin-top:34px;background:linear-gradient(180deg,var(--panel-2),var(--panel));
+    border:1px solid var(--line-2);border-radius:16px;overflow:hidden;
+    box-shadow:0 40px 70px -34px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.03)}
+  /* progress segments */
+  .segs{display:flex;gap:6px;padding:14px 16px 0}
+  .seg{flex:1;height:3px;border-radius:3px;background:#2a2f3a;overflow:hidden}
+  .seg i{display:block;height:100%;width:0;background:var(--rec)}
+  .seg.done i{width:100%}
+  .seg.active i{width:0}
+  .seg.active.run i{width:100%;transition:width var(--dur,4200ms) linear}
+
+  /* stage: the app frame where screenshots live */
+  .stage{position:relative;margin:16px;border-radius:11px;background:#0a0b0e;border:1px solid var(--line);
+    aspect-ratio:16/10;overflow:hidden}
+  .frame{position:absolute;inset:0;opacity:0;transition:opacity .45s ease;display:flex;flex-direction:column}
+  .frame.active{opacity:1}
+  .titlebar{height:30px;display:flex;align-items:center;gap:7px;padding:0 12px;background:#15171d;border-bottom:1px solid var(--line)}
+  .titlebar b{width:10px;height:10px;border-radius:50%;background:#2c313c}
+  .titlebar .t{margin-left:10px;font-family:var(--mono);font-size:11px;color:var(--ink-faint)}
+  .body{flex:1;padding:18px 20px;position:relative}
+
+  /* mock app content (stands in for real screenshots) */
+  .folder{font-family:var(--mono);font-size:12px;color:var(--amber);margin-bottom:12px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:9px 12px;border:1px solid var(--line);border-radius:7px;margin-bottom:7px;background:#101218}
+  .row .fn{font-family:var(--mono);font-size:12.5px;color:var(--ink)}
+  .row .fn em{font-style:normal;color:var(--rec)}
+  .row .fn ins{text-decoration:none;color:var(--cyan)}
+  .row .st{font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-faint)}
+  .row .st.warn{color:var(--amber)} .row .st.ok{color:#5fd08a} .row .st.lock{color:var(--ink-dim)}
+  .namefield{display:flex;align-items:center;gap:10px;background:#101218;border:1px solid var(--line-2);border-radius:9px;padding:12px 14px;margin-bottom:16px}
+  .namefield label{font-family:var(--mono);font-size:11px;color:var(--ink-faint)}
+  .namefield .val{font-family:var(--slab);font-weight:600;font-size:18px}
+  .namefield .car{width:2px;height:20px;background:var(--rec);animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;
+    background:#1a1d24;border:1px solid var(--line-2);border-radius:10px;padding:11px 15px;box-shadow:0 18px 30px -16px rgba(0,0,0,.8)}
+  .toast .k{font-family:var(--mono);font-size:11px;color:var(--ink);border:1px solid var(--line-2);border-radius:5px;padding:3px 7px;background:#0f1115}
+  .lock{display:inline-block;width:11px;height:9px;border:1.5px solid currentColor;border-radius:2px;position:relative;margin-right:6px;vertical-align:-1px}
+  .lock::before{content:"";position:absolute;left:50%;top:-6px;width:7px;height:7px;border:1.5px solid currentColor;border-bottom:none;border-radius:4px 4px 0 0;transform:translateX(-50%)}
+
+  /* caption + controls */
+  .cap{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:end;padding:4px 20px 20px}
+  .cap .step{font-family:var(--mono);font-size:11.5px;color:var(--rec);letter-spacing:.1em}
+  .cap h3{margin:7px 0 5px;font-size:22px}
+  .cap p{margin:0;color:var(--ink-dim);font-size:15px;max-width:52ch}
+  .controls{display:flex;align-items:center;gap:10px}
+  .ctl{width:40px;height:40px;border-radius:10px;border:1px solid var(--line-2);background:var(--panel-2);color:var(--ink);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;transition:border-color .15s,transform .06s}
+  .ctl:hover{border-color:#49505f;transform:translateY(-1px)}
+  .ctl.play{color:var(--rec)}
+  .dots{display:flex;gap:7px;justify-content:center;padding:0 0 20px}
+  .dots button{width:8px;height:8px;border-radius:50%;border:none;background:#333845;cursor:pointer;padding:0}
+  .dots button.on{background:var(--rec);box-shadow:0 0 8px rgba(236,74,74,.6)}
+  .hint{text-align:center;color:var(--ink-faint);font-family:var(--mono);font-size:11px;margin-top:22px}
+  @media(max-width:620px){.cap{grid-template-columns:1fr}.controls{justify-content:flex-start}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="lede"><span class="tag">concept / prototype</span></p>
+  <h1 style="margin:6px 0 10px;font-size:34px">Storyboard: tell the feature, don't just show it</h1>
+  <p class="lede">A feature as a short, captioned story you can step through. Auto-plays like a loop, but a next button (or the dots) lets people explore at their own pace. Less effort than a video, more narrative than a carousel. The frames below are placeholders standing in for real screenshots.</p>
+
+  <!-- ============ STORYBOARD COMPONENT ============ -->
+  <div class="story" id="story">
+    <div class="segs" id="segs"></div>
+
+    <div class="stage" id="stage">
+
+      <!-- 1. the problem -->
+      <div class="frame active">
+        <div class="titlebar"><b></b><b></b><b></b><span class="t">takeup — U-Turn</span></div>
+        <div class="body">
+          <div class="folder">▸ MTR / U-Turn</div>
+          <div class="row"><span class="fn">01_<em>SONG</em>_TR01.wav</span><span class="st warn">name mismatch</span></div>
+          <div class="row"><span class="fn">01_<em>SONG</em>_TR02.wav</span><span class="st warn">name mismatch</span></div>
+          <div class="row"><span class="fn">01_<em>SONG</em>_TR03.wav</span><span class="st warn">name mismatch</span></div>
+          <div class="row"><span class="fn">01_<em>SONG</em>_TR04.wav</span><span class="st warn">name mismatch</span></div>
+        </div>
+      </div>
+
+      <!-- 2. type the name -->
+      <div class="frame">
+        <div class="titlebar"><b></b><b></b><b></b><span class="t">takeup — rename</span></div>
+        <div class="body">
+          <div class="namefield"><label>song name</label><span class="val">U-Turn</span><span class="car"></span></div>
+          <div class="row"><span class="fn">01_SONG_TR01.wav → 01_<ins>U-Turn</ins>_TR01.wav</span><span class="st">preview</span></div>
+          <div class="row"><span class="fn">01_SONG_TR02.wav → 01_<ins>U-Turn</ins>_TR02.wav</span><span class="st">preview</span></div>
+          <div class="row"><span class="fn">01_SONG_TR03.wav → 01_<ins>U-Turn</ins>_TR03.wav</span><span class="st">preview</span></div>
+        </div>
+      </div>
+
+      <!-- 3. renamed -->
+      <div class="frame">
+        <div class="titlebar"><b></b><b></b><b></b><span class="t">takeup — U-Turn</span></div>
+        <div class="body">
+          <div class="folder">▸ MTR / U-Turn</div>
+          <div class="row"><span class="fn">01_<ins>U-Turn</ins>_TR01.wav</span><span class="st ok">✓ renamed</span></div>
+          <div class="row"><span class="fn">01_<ins>U-Turn</ins>_TR02.wav</span><span class="st ok">✓ renamed</span></div>
+          <div class="row"><span class="fn">01_<ins>U-Turn</ins>_TR03.wav</span><span class="st ok">✓ renamed</span></div>
+          <div class="row"><span class="fn">01_<ins>U-Turn</ins>_TR04.wav</span><span class="st ok">✓ renamed</span></div>
+        </div>
+      </div>
+
+      <!-- 4. locks handled -->
+      <div class="frame">
+        <div class="titlebar"><b></b><b></b><b></b><span class="t">takeup — U-Turn</span></div>
+        <div class="body">
+          <div class="folder">▸ MTR / U-Turn</div>
+          <div class="row"><span class="fn"><span class="lock"></span>01_U-Turn_TR01.wav</span><span class="st lock">unlock → write → relock</span></div>
+          <div class="row"><span class="fn"><span class="lock"></span>01_U-Turn_TR02.wav</span><span class="st lock">unlock → write → relock</span></div>
+          <div class="row"><span class="fn"><span class="lock"></span>01_U-Turn_TR03.wav</span><span class="st ok">✓ done</span></div>
+        </div>
+      </div>
+
+      <!-- 5. undo -->
+      <div class="frame">
+        <div class="titlebar"><b></b><b></b><b></b><span class="t">takeup — U-Turn</span></div>
+        <div class="body">
+          <div class="folder">▸ MTR / U-Turn</div>
+          <div class="row"><span class="fn">01_SONG_TR01.wav</span><span class="st">restored</span></div>
+          <div class="row"><span class="fn">01_SONG_TR02.wav</span><span class="st">restored</span></div>
+          <div class="toast"><span class="k">⌘Z</span><span>Undo: renamed 12 tracks → back to how it was</span></div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="cap">
+      <div>
+        <div class="step" id="step">01 / 05</div>
+        <h3 id="ctitle">The recorder renames folders, not files</h3>
+        <p id="cdesc">You rename a song on the Model 12, but the WAVs inside keep the old name. Messy, and easy to lose track of.</p>
+      </div>
+      <div class="controls">
+        <button class="ctl" id="prev" aria-label="Previous">‹</button>
+        <button class="ctl play" id="toggle" aria-label="Play / pause">❚❚</button>
+        <button class="ctl" id="next" aria-label="Next">›</button>
+      </div>
+    </div>
+
+    <div class="dots" id="dots"></div>
+  </div>
+
+  <p class="hint">auto-advancing · click a dot, the arrows, or ← → keys to explore · hover to pause</p>
+</div>
+
+<script>
+(function(){
+  var STORY = [
+    {step:"01 / 05", title:"The recorder renames folders, not files",
+     desc:"You rename a song on the Model 12, but the WAVs inside keep the old name. Messy, and easy to lose track of."},
+    {step:"02 / 05", title:"Type the new name once",
+     desc:"Name the song in Takeup. It works out every track it needs to touch and shows you the plan first."},
+    {step:"03 / 05", title:"Every track renamed to match",
+     desc:"One click. All twelve tracks line up with the song name, in a single undoable step."},
+    {step:"04 / 05", title:"Locked files? Handled.",
+     desc:"TASCAM cards lock their files. Takeup unlocks, writes and re-locks each one for you, so you never fight the uchg flag."},
+    {step:"05 / 05", title:"Changed your mind? One undo.",
+     desc:"Every change is journaled. ⌘Z puts the card back exactly how it was. Nothing is ever unrecoverable."}
+  ];
+  var DUR = 4200;
+  var frames = Array.prototype.slice.call(document.querySelectorAll('#stage .frame'));
+  var segsEl = document.getElementById('segs'), dotsEl = document.getElementById('dots');
+  var stepEl = document.getElementById('step'), titleEl = document.getElementById('ctitle'), descEl = document.getElementById('cdesc');
+  var toggle = document.getElementById('toggle');
+  var i = 0, playing = true, timer = null;
+
+  // build segments + dots
+  var segs = STORY.map(function(){ var s=document.createElement('div'); s.className='seg'; s.innerHTML='<i></i>'; segsEl.appendChild(s); return s; });
+  var dots = STORY.map(function(_,n){ var b=document.createElement('button'); b.addEventListener('click',function(){ go(n,true); }); dotsEl.appendChild(b); return b; });
+
+  function render(){
+    frames.forEach(function(f,n){ f.classList.toggle('active', n===i); });
+    dots.forEach(function(d,n){ d.classList.toggle('on', n===i); });
+    var s = STORY[i]; stepEl.textContent=s.step; titleEl.textContent=s.title; descEl.textContent=s.desc;
+    segs.forEach(function(seg,n){
+      seg.className = 'seg' + (n<i?' done':'') + (n===i?' active':'');
+      if(n===i){ void seg.offsetWidth; seg.style.setProperty('--dur', DUR+'ms'); if(playing) requestAnimationFrame(function(){ seg.classList.add('run'); }); }
+    });
+  }
+  function go(n, user){ i=(n+STORY.length)%STORY.length; render(); schedule(); if(user) pauseBtnReflect(); }
+  function schedule(){ clearTimeout(timer); if(playing) timer=setTimeout(function(){ go(i+1); }, DUR); }
+  function setPlaying(p){ playing=p; toggle.textContent = p?'❚❚':'▶'; if(p){ render(); schedule(); } else { clearTimeout(timer); segs[i].classList.remove('run'); segs[i].querySelector('i').style.width = getComputedStyle(segs[i].querySelector('i')).width; } }
+  function pauseBtnReflect(){ /* keep playing state on manual nav; progress restarts */ }
+
+  document.getElementById('next').addEventListener('click', function(){ go(i+1,true); });
+  document.getElementById('prev').addEventListener('click', function(){ go(i-1,true); });
+  toggle.addEventListener('click', function(){ setPlaying(!playing); });
+  document.addEventListener('keydown', function(e){ if(e.key==='ArrowRight') go(i+1,true); if(e.key==='ArrowLeft') go(i-1,true); });
+  var story = document.getElementById('story');
+  story.addEventListener('mouseenter', function(){ if(playing){ clearTimeout(timer); segs[i].classList.remove('run'); } });
+  story.addEventListener('mouseleave', function(){ if(playing){ render(); schedule(); } });
+
+  render(); schedule();
+})();
+</script>
+</body>
+</html>

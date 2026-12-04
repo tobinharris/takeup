@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Takeup: faster song management for TASCAM Model recorders</title>
+<meta name="description" content="A fast desktop workflow for renaming, previewing and mixing songs on TASCAM Model-series recorders, quicker than working on the device. Free and open source." />
+
+<!-- Open Graph / social preview. TODO: add docs/assets/og-image.png (1200×630) and set the absolute URL once the domain is live. -->
+<meta property="og:title" content="Takeup" />
+<meta property="og:description" content="Faster song management and mixing for TASCAM Model recorders. Free and open source." />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://takeupapp.com" />
+<!-- <meta property="og:image" content="https://takeupapp.com/assets/og-image.png" /> -->
+
+<!-- TODO: self-host Zilla Slab (SIL OFL) per brand.md instead of hot-linking. -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+
+<style>
+  :root {
+    --carbon: #0d0e11;
+    --desk: #14151a;      /* the tabletop surface */
+    --desk-hi: #1b1d24;
+    --panel: #16181f;
+    --panel-2: #1c1f27;
+    --line: #272b35;
+    --line-2: #333845;
+    --ink: #eceef2;
+    --ink-dim: #a3aab6;
+    --ink-faint: #6a7280;
+    --paper: #efe9dd;
+    --rec: #ec4a4a;
+    --rec-dim: #b23636;
+    --amber: #e8b14c;
+    --cyan: #4cc9d6;
+    --radius: 14px;
+    --maxw: 1280px;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+    --slab: "Zilla Slab", Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    /* The tabletop: a dark matte desk, lit softly from above. Not wood — a
+       clean studio surface with a faint grain and a vignette at the edges. */
+    background-color: var(--desk);
+    background-image:
+      radial-gradient(1200px 620px at 50% -8%, #22242d 0%, rgba(34,36,45,0) 58%),
+      radial-gradient(900px 900px at 92% 8%, rgba(232,177,76,.05), rgba(232,177,76,0) 60%),
+      radial-gradient(1000px 1000px at 4% 40%, rgba(76,201,214,.035), rgba(76,201,214,0) 55%),
+      linear-gradient(180deg, #16171d, #101116 60%, #0d0e12);
+    background-attachment: fixed;
+  }
+  /* very fine grain so the desk isn't a flat gradient */
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .5;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.02'/%3E%3C/svg%3E");
+  }
+  main, header, footer { position: relative; z-index: 1; }
+  a { color: inherit; }
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
+  code { font-family: var(--mono); font-size: .9em; color: var(--ink-dim); }
+
+  /* ---------- nav ---------- */
+  header.nav {
+    position: sticky; top: 0; z-index: 20;
+    backdrop-filter: blur(10px);
+    background: rgba(13,14,17,.66);
+    border-bottom: 1px solid var(--line);
+  }
+  .nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 66px; }
+  .brand img { height: 30px; display: block; }
+  .nav nav { display: flex; align-items: center; gap: 26px; }
+  .nav nav a { color: var(--ink-dim); text-decoration: none; font-size: 14px; }
+  .nav nav a:hover { color: var(--ink); }
+  .btn {
+    display: inline-flex; align-items: center; gap: 9px;
+    font: 600 14px/1 var(--sans);
+    padding: 11px 16px; border-radius: 10px; text-decoration: none; cursor: pointer;
+    border: 1px solid var(--line-2); color: var(--ink); background: var(--panel-2);
+    transition: transform .06s ease, border-color .15s ease, filter .15s ease;
+  }
+  .btn:hover { border-color: #49505f; transform: translateY(-1px); }
+  .btn.primary { background: linear-gradient(180deg, #f05656, var(--rec-dim)); border-color: #c34141; color: #fff; }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .btn.small { padding: 8px 13px; font-size: 13px; }
+
+  /* ---------- shared ---------- */
+  h1, h2, h3 { font-family: var(--slab); font-weight: 700; letter-spacing: -.01em; }
+  section { padding: 76px 0; position: relative; overflow: hidden; }
+  .sec-head { max-width: 56ch; margin-bottom: 36px; }
+  .sec-head h2 { font-size: clamp(27px, 3.6vw, 38px); margin: 0; }
+  .sec-head p { color: var(--ink-dim); font-size: 17px; font-family: var(--sans); }
+  .tag { font-family: var(--mono); font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-faint); }
+
+  /* a screenshot/device laid on the desk: angled, with a soft cast shadow */
+  .lay {
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line-2); border-radius: var(--radius);
+    box-shadow: 0 34px 60px -28px rgba(0,0,0,.85), 0 4px 12px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.04);
+  }
+  .shot-ph { /* screenshot placeholder look */
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    color: var(--ink-faint); font-family: var(--mono); font-size: 11.5px; letter-spacing: .04em;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,.02), rgba(0,0,0,.12)),
+      repeating-linear-gradient(0deg, #0f1115, #0f1115 2px, #121419 2px, #121419 3px);
+  }
+
+  /* strewn props (line art). Subtle, decorative, hidden on small screens. */
+  .prop { position: absolute; z-index: 0; opacity: .5; pointer-events: none; color: var(--ink-faint); }
+  .prop.amber { color: var(--amber); opacity: .34; }
+  .prop.red { color: var(--rec); opacity: .32; }
+
+  /* ---------- hero ---------- */
+  .hero { padding: 86px 0 70px; border-top: none; }
+  .hero .wrap { display: grid; grid-template-columns: 1.02fr .98fr; gap: 50px; align-items: center; }
+  .hero h1 { font-size: clamp(40px, 5.6vw, 62px); line-height: 1.0; margin: 8px 0 0; }
+  .hero h1 em { font-style: normal; color: var(--rec); }
+  .hero .sub { color: var(--ink-dim); font-size: 19px; margin: 22px 0 0; max-width: 46ch; }
+  .promise {
+    margin-top: 24px; padding: 14px 16px; border-radius: 12px;
+    background: rgba(22,24,31,.7); border: 1px solid var(--line);
+    font-size: 15px; backdrop-filter: blur(2px);
+  }
+  .promise b { color: #fff; }
+  .promise.beta { border-color: rgba(232,177,76,.38); background: rgba(232,177,76,.06); }
+  .promise.beta b { color: var(--amber); }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; align-items: center; }
+  .cta-note { font-family: var(--mono); font-size: 11.5px; color: var(--ink-faint); }
+  .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rec); box-shadow: 0 0 9px rgba(236,74,74,.8); display: inline-block; }
+
+  /* hero visual: the console screenshot, tilted on the desk, amber lamp glow */
+  .hero-stage { position: relative; }
+  .hero-shot { position: relative; transform: rotate(-3deg); }
+  .hero-shot .lay { padding: 14px; }
+  .hero-shot .screen { aspect-ratio: 16/10; border-radius: 9px; }
+  .hero-shot .faders { display: grid; grid-template-columns: repeat(8,1fr); gap: 9px; margin-top: 13px; }
+  .fader { height: 56px; background: #0e0f13; border: 1px solid var(--line); border-radius: 6px; position: relative; }
+  .fader::after { content:""; position:absolute; left:50%; transform:translateX(-50%); bottom:16px; width:20px; height:9px; border-radius:3px; background:linear-gradient(180deg,#5a6273,#30353f); box-shadow:0 1px 2px rgba(0,0,0,.5); }
+  .hero-knobs { display:flex; gap:11px; margin-top:12px; }
+  .knob { width:28px; height:28px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#2b2f39,#14161c); border:1px solid var(--line-2); position:relative; }
+  .knob::after { content:""; position:absolute; top:4px; left:50%; width:2px; height:8px; background:var(--amber); transform:translateX(-50%); border-radius:2px; }
+  .lamp { position:absolute; inset:-40px -30px auto auto; width:220px; height:180px; background:radial-gradient(circle at 70% 30%, rgba(232,177,76,.22), rgba(232,177,76,0) 60%); pointer-events:none; }
+  /* hero walkthrough video, framed on the desk (flat — a tilted player is awkward to use) */
+  .hero-video { position: relative; aspect-ratio: 16/10; border-radius: 9px; overflow: hidden; background: #000; }
+  .hero-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  /* click-to-load facade: cover image + play button, swaps to the iframe on click */
+  .lite-yt { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; cursor: pointer; background: #000; display: block; overflow: hidden; }
+  .lite-yt img { width: 100%; height: 100%; object-fit: cover; object-position: center 28%; display: block; transition: transform .4s ease, filter .3s ease; }
+  .lite-yt::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 46%, rgba(0,0,0,.12), rgba(0,0,0,.44)); }
+  .lite-yt:hover img { transform: scale(1.03); filter: brightness(1.05); }
+  .yt-play { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); z-index: 1; width: 78px; height: 54px; border-radius: 14px; background: var(--rec); display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 28px rgba(0,0,0,.55); transition: transform .12s ease, background .2s ease; }
+  .lite-yt:hover .yt-play, .lite-yt:focus-visible .yt-play { transform: translate(-50%,-50%) scale(1.08); background: #ff3b3b; }
+  .yt-play svg { width: 27px; height: 27px; fill: #fff; margin-left: 3px; }
+
+  /* ---------- track ---------- */
+  .track-player { position: relative; z-index: 1; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--panel); box-shadow: 0 20px 44px -26px rgba(0,0,0,.8); }
+  .track-player iframe { display: block; width: 100%; border: 0; }
+
+  /* ---------- features (alternating wide rows) ---------- */
+  .frows { display: flex; flex-direction: column; gap: 92px; position: relative; z-index: 1; }
+  .frow { display: grid; grid-template-columns: 1.14fr .86fr; gap: 58px; align-items: center; }
+  .frow:nth-child(even) { grid-template-columns: .86fr 1.14fr; }
+  .frow:nth-child(even) .frow-media { order: 2; }
+  .frow:nth-child(even) .frow-txt { order: 1; }
+  .frow-media .lay { padding: 10px; }
+  .frow:nth-child(odd) .frow-media .lay { transform: rotate(-1.8deg); }
+  .frow:nth-child(even) .frow-media .lay { transform: rotate(1.8deg); }
+  .frow-media .shot { aspect-ratio: 16/10; border-radius: 9px; min-height: 320px; }
+  .frow-media img.shot { width: 100%; height: auto; min-height: 0; object-fit: cover; display: block; }
+  .zoomable { cursor: zoom-in; }
+  .frow-txt h3 { font-size: clamp(22px, 2.3vw, 29px); margin: 0 0 12px; }
+  .frow-txt p { margin: 0; color: var(--ink-dim); font-size: 16.5px; }
+  .frow-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .frow-tags span { font-family: var(--mono); font-size: 12px; color: var(--ink-dim); padding: 6px 11px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); }
+
+  /* click-to-zoom lightbox */
+  .lightbox { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; background: rgba(8,9,12,.88); backdrop-filter: blur(6px); cursor: zoom-out; padding: 40px; }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 94vw; max-height: 92vh; border-radius: 10px; box-shadow: 0 40px 80px -20px rgba(0,0,0,.9); border: 1px solid var(--line-2); }
+
+  /* ---------- devices on the desk ---------- */
+  .devices-stage { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 26px 34px; align-items: flex-end; justify-content: center; margin-top: 10px; }
+  .device { text-align: center; }
+  .device svg, .device .dev-photo { display: block; filter: drop-shadow(0 26px 30px rgba(0,0,0,.55)); }
+  .dev-photo { height: auto; }
+  .device.mk1 .dev-photo { width: 210px; }
+  .device.mk2 .dev-photo { width: 330px; }
+  .device .cap { font-family: var(--mono); font-size: 12px; color: var(--ink-dim); margin-top: 14px; }
+  .device .cap small { color: var(--ink-faint); }
+  #devices .mk1 { transform: rotate(-2deg); }
+  #devices .mk2 { transform: rotate(1.5deg); }
+
+  /* ---------- open source ---------- */
+  .oss { text-align: center; }
+  .oss .wrap { max-width: 720px; position: relative; z-index: 1; }
+  .oss h2 { font-size: clamp(27px, 3.6vw, 36px); margin: 0 0 6px; }
+  .oss p { color: var(--ink-dim); font-size: 17px; }
+  .oss .cta-row { justify-content: center; }
+
+  /* ---------- footer ---------- */
+  footer { padding: 46px 0 66px; color: var(--ink-faint); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 30px; justify-content: space-between; align-items: center; }
+  footer a { color: var(--ink-dim); text-decoration: none; }
+  footer a:hover { color: var(--ink); }
+  .disclaimer { max-width: 60ch; color: var(--ink-faint); font-size: 12.5px; line-height: 1.5; }
+
+  @media (max-width: 880px) {
+    .hero { padding: 58px 0 44px; }
+    .hero .wrap { grid-template-columns: 1fr; gap: 44px; }
+    .hero-shot { transform: rotate(-2deg); max-width: 460px; margin: 0 auto; }
+    .frows { gap: 60px; }
+    .frow, .frow:nth-child(even) { grid-template-columns: 1fr; gap: 24px; }
+    .frow:nth-child(even) .frow-media, .frow:nth-child(even) .frow-txt { order: 0; }
+    .prop { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/takeup-dark-mode.png" alt="takeup" /></a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#devices">Devices</a>
+      <a href="#open-source">Open source</a>
+      <a class="btn small" href="https://github.com/tobinharris/takeup">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ============ HERO ============ -->
+  <section class="hero">
+    <!-- prop: coiled cable, lower left -->
+    <svg class="prop" style="left:-10px; bottom:-14px; width:150px" viewBox="0 0 150 90" fill="none" aria-hidden="true">
+      <path d="M8 70 C 30 70 30 40 52 40 C 74 40 74 70 96 70 C 118 70 118 40 140 40" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+      <rect x="2" y="64" width="12" height="12" rx="2" stroke="currentColor" stroke-width="2.5"/>
+    </svg>
+    <div class="wrap">
+      <div>
+        <h1>Organise your multi-tracks, <em>faster</em> than on-device.</h1>
+        <p class="sub">Takeup is a desktop app that lets you rename, preview and mix the songs on your TASCAM Model 12 / 16 / 24 SD card. It's faster and friendlier than working on the recorder's own screen.</p>
+        <div class="promise beta"><b>Beta software.</b> I use it daily, but Takeup is new and not yet widely field-tested. It keeps a full undo history, but back up anything on your card you can't afford to lose, and use it at your own risk.</div>
+        <div class="cta-row">
+          <a class="btn primary" href="https://github.com/tobinharris/takeup">★ Star on GitHub</a>
+          <!-- TODO: swap to the PayHip pay-what-you-want link when the signed DMG is ready -->
+          <a class="btn" href="#open-source">Support the build</a>
+          <span class="cta-note">signed mac build, coming soon</span>
+        </div>
+      </div>
+
+      <!-- Hero visual: the walkthrough video, framed on the desk -->
+      <div class="hero-stage">
+        <div class="lamp"></div>
+        <div class="lay" style="padding:12px">
+          <div class="hero-video">
+            <button class="lite-yt" type="button" data-yt="GxDuhv70LVI" aria-label="Play the Takeup walkthrough video">
+              <img src="assets/takeup-screen.png" alt="The Takeup mixer console, mixing a song recorded on a TASCAM Model 12" />
+              <span class="yt-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TRACK ============ -->
+  <section id="track">
+    <!-- prop: plant, right -->
+    <svg class="prop" style="right:14px; top:40px; width:70px" viewBox="0 0 70 96" fill="none" aria-hidden="true">
+      <path d="M35 58 C 35 40 22 30 14 20 M35 58 C 35 36 48 28 58 20 M35 60 C 35 44 35 30 35 16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M22 60 h26 l-4 30 h-18 z" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+    </svg>
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Recorded on the Model 12, then quickly finished in Takeup.</h2>
+        <p>I tracked this on the Model 12 and then mixed and mastered it in Takeup, straight from the SD card. Sometimes it's handy for demos when you're not ready to drag everything into a DAW yet.</p>
+      </div>
+      <div class="track-player">
+        <iframe title="Lazy Sunday Demo (Takeup mix) by Bear &amp; Puma"
+          width="100%" height="400" scrolling="no" frameborder="no" allow="autoplay; encrypted-media" loading="lazy"
+          src="https://w.soundcloud.com/player/?url=https%3A%2F%2Fapi.soundcloud.com%2Ftracks%2F2449971543&secret_token=s-w354UflqEXn&color=%23ec4a4a&visual=true&show_artwork=true&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false"></iframe>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FEATURES ============ -->
+  <section id="features">
+    <!-- prop: capo, top right -->
+    <svg class="prop amber" style="right:-6px; top:34px; width:96px" viewBox="0 0 96 60" fill="none" aria-hidden="true">
+      <rect x="10" y="22" width="64" height="12" rx="6" stroke="currentColor" stroke-width="3"/>
+      <path d="M74 28 c 14 0 14 -18 2 -18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+      <rect x="6" y="18" width="8" height="20" rx="3" stroke="currentColor" stroke-width="3"/>
+    </svg>
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Built for how the card actually works.</h2>
+        <p>The official Audio File Manager renames the song folder but not the per-track WAVs inside it, and there's no undo if you get it wrong. Takeup sorts that out, and does a good bit more besides.</p>
+      </div>
+      <div class="frows">
+
+        <div class="frow">
+          <div class="frow-media"><div class="lay"><img class="shot zoomable" src="assets/takeup-renaming.jpg" alt="Renaming a song in Takeup: one rename updates the song folder and all 12 track WAVs inside it" loading="lazy" /></div></div>
+          <div class="frow-txt">
+            <h3>Rename, arrange, label</h3>
+            <p>Rename a song and Takeup renames the per-track <code>01_&lt;NAME&gt;_TRnn.wav</code> files inside it to match, which is a lot quicker than tapping it out on the recorder. You can re-order and label tracks while you're there.</p>
+            <div class="frow-tags"><span>faster than on-device</span><span>reorder &amp; label</span><span>batch rename</span></div>
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="frow-media"><div class="lay"><img class="shot zoomable" src="assets/takeup-mixer.jpg" alt="The Takeup mixing console: per-channel EQ, sends, pan and faders across labelled channels" loading="lazy" /></div></div>
+          <div class="frow-txt">
+            <h3>A real mixing console</h3>
+            <p>There's a proper console in here: per-channel EQ, compression and delay, with a master bus. Mix against a reference track when you're chasing the right levels and tone, then bounce the whole thing down to stereo.</p>
+            <div class="frow-tags"><span>EQ</span><span>compressor</span><span>delay</span><span>demo mixdown</span><span>reference track</span></div>
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="frow-media"><div class="lay"><div class="shot shot-ph zoomable">waveform preview</div></div></div>
+          <div class="frow-txt">
+            <h3>Preview and fix phase</h3>
+            <p>Play songs straight off the SD card, scrub through the waveforms, and solo a track on its own. You can also duplicate a track and flip its phase, which is handy for mid-side guitar recordings.</p>
+            <div class="frow-tags"><span>preview off card</span><span>waveforms</span><span>solo</span><span>phase invert (mid-side)</span></div>
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="frow-media"><div class="lay"><div class="shot shot-ph zoomable">drag to import</div></div></div>
+          <div class="frow-txt">
+            <h3>Import and multi-device</h3>
+            <p>Drag a sample or a WAV onto a track slot and Takeup sorts out the format so the device will play it back. It works across the TASCAM Model series, the OP-1 Field and Tapelet, all from the one app.</p>
+            <div class="frow-tags"><span>drag &amp; drop WAVs</span><span>formatted for the device</span><span>Model 12 / 16 / 24</span><span>OP-1 Field</span><span>Tapelet</span></div>
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="frow-media"><div class="lay"><div class="shot shot-ph zoomable">undo history</div></div></div>
+          <div class="frow-txt">
+            <h3>Undo anything you change</h3>
+            <p>Takeup knows each device's file formats and naming conventions, so renaming and re-ordering leaves the card in a state it can still read, lock and all. Anything that touches your files is logged and can be undone, so if something doesn't look right, you can just step back.</p>
+            <div class="frow-tags"><span>full undo / redo</span><span>format-aware</span><span>uchg lock handled</span><span>journaled</span></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DEVICES ON THE DESK ============ -->
+  <section id="devices">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>It knows your gear.</h2>
+        <p>Point Takeup at the SD card or a mounted device and it reads whatever layout it finds.</p>
+      </div>
+      <div class="devices-stage">
+
+        <!-- Model 12 (product photo) -->
+        <div class="device mk1">
+          <img class="dev-photo" src="assets/model12.png" alt="TASCAM Model 12 mixer and multitrack recorder" loading="lazy" />
+          <div class="cap">TASCAM Model 12 <small>/ 16 / 24</small></div>
+        </div>
+
+        <!-- OP-1 Field (product photo) -->
+        <div class="device mk2">
+          <img class="dev-photo" src="assets/op1field.png" alt="Teenage Engineering OP-1 Field synthesizer" loading="lazy" />
+          <div class="cap">OP-1 Field <small>read</small></div>
+        </div>
+
+        <!-- Tapelet (abstract cassette glyph) -->
+        <div class="device">
+          <svg width="200" height="132" viewBox="0 0 200 132" fill="none" aria-hidden="true">
+            <rect x="2" y="26" width="196" height="92" rx="10" fill="#1a1c22" stroke="#333845" stroke-width="2"/>
+            <rect x="20" y="42" width="160" height="40" rx="6" fill="#0f1115" stroke="#272b35"/>
+            <circle cx="70" cy="62" r="15" fill="#20232b" stroke="#454b59" stroke-width="2"/>
+            <circle cx="130" cy="62" r="15" fill="#20232b" stroke="#454b59" stroke-width="2"/>
+            <circle cx="70" cy="62" r="4" fill="#6a7280"/><circle cx="130" cy="62" r="4" fill="#6a7280"/>
+            <rect x="60" y="96" width="80" height="10" rx="3" fill="#121722"/>
+            <circle cx="30" cy="101" r="3" fill="#ec4a4a"/>
+          </svg>
+          <div class="cap">Tapelet <small>read</small></div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ OPEN SOURCE ============ -->
+  <section id="open-source" class="oss">
+    <div class="wrap">
+      <h2>Free, and pay what you feel.</h2>
+      <p>Takeup is open source under the MIT licence, and the app itself is free. I'll put a signed, notarised Mac build up as pay-what-you-want, with £0 an option. If it saves you some time, you're welcome to chip in.</p>
+      <div class="cta-row">
+        <a class="btn primary" href="https://github.com/tobinharris/takeup">View on GitHub</a>
+        <!-- TODO: add your GitHub Sponsors / Ko-fi URL -->
+        <a class="btn" href="#">Sponsor / Ko-fi</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <!-- TODO: add the Bear and Puma link -->
+      Made by Tobes from <a href="#">Bear and Puma</a> · <a href="https://github.com/tobinharris/takeup">MIT</a>
+    </div>
+    <div class="disclaimer">
+      Takeup is an independent tool and is <strong>not affiliated with, endorsed by, or sponsored by</strong> TEAC / TASCAM or Teenage Engineering. “TASCAM”, “Model”, “OP-1” and “Field” are trademarks of their respective owners, used here only to describe compatibility.
+    </div>
+  </div>
+</footer>
+
+<!-- click-to-zoom: activates on any .zoomable that contains (or is) an <img>. -->
+<div class="lightbox" id="lightbox" aria-hidden="true"><img alt="" /></div>
+<script>
+  (function () {
+    var lb = document.getElementById('lightbox'), lbimg = lb.querySelector('img');
+    document.querySelectorAll('.zoomable').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var img = el.tagName === 'IMG' ? el : el.querySelector('img');
+        if (!img) return; // placeholder with no screenshot yet
+        lbimg.src = img.currentSrc || img.src;
+        lb.classList.add('open');
+      });
+    });
+    function close() { lb.classList.remove('open'); lbimg.src = ''; }
+    lb.addEventListener('click', close);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+
+    // YouTube facade: load + autoplay the real iframe only when the cover is clicked
+    document.querySelectorAll('.lite-yt').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-yt');
+        var ifr = document.createElement('iframe');
+        ifr.src = 'https://www.youtube-nocookie.com/embed/' + id + '?rel=0&autoplay=1';
+        ifr.title = 'Takeup — a quick walkthrough';
+        ifr.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+        ifr.referrerPolicy = 'strict-origin-when-cross-origin';
+        ifr.allowFullscreen = true;
+        ifr.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;';
+        btn.replaceWith(ifr);
+      });
+    });
+  })();
+</script>
+
+</body>
+</html>

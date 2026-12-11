@@ -1219,38 +1219,32 @@ class _ConsolePaneState extends State<ConsolePane> {
       await _handlePrepareForFieldKit(strip, path);
       return;
     }
-    final trs = strip.trackNums;
     String two(int n) => n.toString().padLeft(2, '0');
-    final label = trs.map((t) => 'TR${two(t)}').join('+');
     final fileName = path.split('/').last;
 
-    if (strip.recorded) {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text('Replace $label?'),
-          content: Text(
-            '$label already holds audio. Importing "$fileName" will replace it.\n\n'
-            'The current audio is backed up and this can be undone (⌘Z).',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Replace'),
-            ),
-          ],
-        ),
-      );
-      if (ok != true) return;
+    // Pick the target channel(s). A mono strip is its single slot. A stereo
+    // strip (Tascam 7/8, 9/10) is two mono files, so offer Left-only /
+    // Right-only / the pair — this is what lets a mono guitar L and a mono
+    // guitar R be dropped onto one stereo strip, one file at a time.
+    final List<int> trs;
+    if (strip.stereo) {
+      final chosen = await _chooseStereoImportTargets(strip, fileName);
+      if (chosen == null) return; // cancelled
+      trs = chosen;
+    } else {
+      trs = strip.trackNums;
+      final occupied = _mix?.recorded.contains(trs.first) ?? strip.recorded;
+      if (occupied && !await _confirmReplace('TR${two(trs.first)}', fileName)) {
+        return;
+      }
     }
+    final label = trs.map((t) => 'TR${two(t)}').join('+');
 
     setState(() {
       _importing = true;
-      _importingTr = trs.first;
+      // Key the busy overlay to the whole strip (its first slot), even when we
+      // only print one channel of a pair.
+      _importingTr = strip.trackNums.first;
     });
     _report('Importing $fileName → $label…');
     try {
@@ -1275,6 +1269,93 @@ class _ConsolePaneState extends State<ConsolePane> {
         });
       }
     }
+  }
+
+  /// Confirm overwriting a single occupied slot. Returns true to proceed.
+  Future<bool> _confirmReplace(String label, String fileName) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Replace $label?'),
+        content: Text(
+          '$label already holds audio. Importing "$fileName" will replace it.\n\n'
+          'The current audio is backed up and this can be undone (⌘Z).',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Replace'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  /// A file was dropped on a stereo strip (two mono slots: L = `trackNums[0]`,
+  /// R = `trackNums[1]`). Ask which channel(s) to print it onto — just Left,
+  /// just Right, or split across the pair — so a mono L and a mono R can each
+  /// go to one side of the same strip. Shows which slots already hold audio
+  /// (import replaces them, undoably). Returns the chosen track list, or null
+  /// if cancelled.
+  Future<List<int>?> _chooseStereoImportTargets(
+    Strip strip,
+    String fileName,
+  ) async {
+    String two(int n) => n.toString().padLeft(2, '0');
+    final left = strip.trackNums[0];
+    final right = strip.trackNums[1];
+    bool occupied(int tr) => _mix?.recorded.contains(tr) ?? false;
+    String slotLine(int tr, String side) =>
+        'TR${two(tr)} ($side) — ${occupied(tr) ? "holds audio, will be replaced" : "empty"}';
+
+    return showDialog<List<int>>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Import "$fileName"'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Strip ${strip.label} is a stereo pair — two mono tracks. '
+              'Where should this file go?',
+            ),
+            const SizedBox(height: 10),
+            Text(slotLine(left, 'left')),
+            Text(slotLine(right, 'right')),
+            const SizedBox(height: 10),
+            Text(
+              'A mono file folds to the chosen channel; imports are backed up '
+              'and undoable (⌘Z).',
+              style: Theme.of(ctx).textTheme.bodySmall,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, [left]),
+            child: Text('Left (TR${two(left)})'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, [right]),
+            child: Text('Right (TR${two(right)})'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, [left, right]),
+            child: const Text('Stereo pair'),
+          ),
+        ],
+      ),
+    );
   }
 
   /// Read-only device (OP-1 Field over Field Kit): we can't write the tape, so

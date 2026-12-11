@@ -238,6 +238,59 @@ fn stereo_import_into_two_slots_is_one_undo() {
     assert_eq!(fs.read_bytes(&path("01_References_TR06.wav")).unwrap(), w6);
 }
 
+/// Regression: importing onto a slot that was *already* imported-to used to fail
+/// with "target already exists" because the backup kept the bare slot name and
+/// collided. The current file is now parked under a free `name.N`, so a repeat
+/// import succeeds, every version stays recoverable, and undo peels back one
+/// layer at a time. (You can drop a mono L, then later re-drop a better L.)
+#[test]
+fn reimporting_a_slot_backs_up_each_version_without_collision() {
+    let fs = MemFs::new();
+    lay(&fs);
+    let slot = path("01_References_TR05.wav");
+    let pristine = fs.read_bytes(&slot).unwrap();
+
+    let a: Vec<u8> = vec![0x0A, 0x0A, 0x0A, 0x0B, 0x0B, 0x0B]; // 2 samples
+    let b: Vec<u8> = vec![0x0C, 0x0C, 0x0C, 0x0D, 0x0D, 0x0D];
+
+    let receipt_a = ImportTrack::new(DIR, 5, a.clone()).apply(&fs).unwrap();
+    let after_a = fs.read_bytes(&slot).unwrap();
+    assert_eq!(&after_a[after_a.len() - a.len()..], &a[..], "A printed into TR05");
+
+    // The second import onto the same slot must NOT error (this is the bug).
+    let receipt_b = ImportTrack::new(DIR, 5, b.clone())
+        .apply(&fs)
+        .expect("re-import onto an already-imported slot must succeed");
+    let after_b = fs.read_bytes(&slot).unwrap();
+    assert_eq!(&after_b[after_b.len() - b.len()..], &b[..], "B printed into TR05");
+
+    // Both earlier versions are preserved: pristine template under the bare name,
+    // A's import under `.wav.1` — nothing clobbered.
+    let backup = format!("{DIR}/_rename_backup");
+    assert_eq!(
+        fs.read_bytes(&format!("{backup}/01_References_TR05.wav")).unwrap(),
+        pristine,
+        "pristine template kept under the bare backup name"
+    );
+    assert_eq!(
+        fs.read_bytes(&format!("{backup}/01_References_TR05.wav.1")).unwrap(),
+        after_a,
+        "A's imported audio kept under the deduped backup name"
+    );
+
+    // Undo B → slot is A again; undo A → slot is the pristine template.
+    revert(&fs, &receipt_b).unwrap();
+    assert_eq!(fs.read_bytes(&slot).unwrap(), after_a, "undo B restores A");
+    revert(&fs, &receipt_a).unwrap();
+    assert_eq!(fs.read_bytes(&slot).unwrap(), pristine, "undo A restores pristine");
+
+    // Redo in order reproduces B (exercises the per-import unique `.import` stage).
+    redo(&fs, &receipt_a).unwrap();
+    assert_eq!(fs.read_bytes(&slot).unwrap(), after_a, "redo A");
+    redo(&fs, &receipt_b).unwrap();
+    assert_eq!(fs.read_bytes(&slot).unwrap(), after_b, "redo B");
+}
+
 #[test]
 fn stereo_import_rejects_duplicate_target_channel() {
     let fs = MemFs::new();

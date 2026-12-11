@@ -1069,6 +1069,27 @@ fn import_slot(fs: &dyn FileSystem, folder: &str, tr: u8) -> Result<(String, boo
     ))
 }
 
+/// Pick a backup path that does not yet exist. The first choice is `dir/name`;
+/// if that is taken — because this slot was imported-to before, so its earlier
+/// original is already parked there — fall back to `dir/name.1`, `dir/name.2`,
+/// … and return the first free one. This upholds the "nothing is ever
+/// unrecoverable" guard (a repeat import never clobbers an earlier backup) while
+/// letting a slot be re-imported, which a fixed backup name blocks outright.
+fn free_backup_path(fs: &dyn FileSystem, dir: &str, name: &str) -> String {
+    let base = join(dir, name);
+    if !fs.exists(&base) {
+        return base;
+    }
+    let mut n = 1u32;
+    loop {
+        let candidate = format!("{base}.{n}");
+        if !fs.exists(&candidate) {
+            return candidate;
+        }
+        n += 1;
+    }
+}
+
 /// Splice `pcm` (24-bit LE mono) into one slot via a device-template splice,
 /// doing the on-disk work and returning the (move, copy) ops that record it for
 /// undo/redo: the slot's existing file (empty placeholder or recorded audio) is
@@ -1085,8 +1106,12 @@ fn import_one(
     let (slot, slot_locked, _) = import_slot(fs, folder, tr)?;
     let name = basename(&slot).to_string();
     let backup = join(folder, BACKUP_DIR);
-    let orig_backup = join(&backup, &name);
-    let staged = join(&backup, &format!("{name}.import"));
+    // Never clobber an earlier backup: a slot imported-to before already has its
+    // original parked under `name`, so move the current file aside under a free
+    // `name.N`. Staging rides the same unique base so a repeat import's `.import`
+    // file can't overwrite a prior one (which would corrupt that one's redo).
+    let orig_backup = free_backup_path(fs, &backup, &name);
+    let staged = format!("{orig_backup}.import");
 
     // Splice using the slot's current file as the template, before moving it.
     // The expected PCM format is the device's track format (what the app encoded
